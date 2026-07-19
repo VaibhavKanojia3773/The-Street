@@ -1,103 +1,112 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useStore } from "@/store/useStore";
+import { useUI, decodeInvite, type Invite } from "@/store/useUI";
+import { Toaster } from "@/components/Toaster";
+import { BottomNav } from "@/components/BottomNav";
+import { Onboarding } from "@/components/screens/Onboarding";
+import { Home } from "@/components/screens/Home";
+import { Play } from "@/components/screens/Play";
+import { Board } from "@/components/screens/Board";
+import { Profile } from "@/components/screens/Profile";
+import { QuickCall } from "@/components/games/QuickCall";
+import { PortfolioSetup } from "@/components/games/PortfolioSetup";
+import { PortfolioLive } from "@/components/games/PortfolioLive";
+import { AcceptInvite } from "@/components/games/AcceptInvite";
+import { ShareSheet } from "@/components/screens/ShareSheet";
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
+export default function Page() {
+  const [mounted, setMounted] = useState(false);
+  const account = useStore((s) => s.account);
+  const screen = useUI((s) => s.screen);
+  const overlay = useUI((s) => s.overlay);
+  const pendingInvite = useUI((s) => s.pendingInvite);
+  const setPendingInvite = useUI((s) => s.setPendingInvite);
+  const openOverlay = useUI((s) => s.openOverlay);
+  const [invite, setInvite] = useState<Invite | null>(null);
+
+  // hydrate + parse challenge link once
+  useEffect(() => {
+    setMounted(true);
+    const params = new URLSearchParams(window.location.search);
+    // quick demo seed (reviewers / screenshots): ?demo=1 skips onboarding
+    if (params.get("demo") && !useStore.getState().account) {
+      useStore.getState().signIn({ name: "Jordan Reyes", email: "jordan@harvard.edu", school: "Harvard" });
+    }
+    const scr = params.get("screen");
+    if (scr && ["home", "play", "board", "profile"].includes(scr)) {
+      useUI.getState().setScreen(scr as never);
+    }
+    const ov = params.get("overlay");
+    if (ov === "quick") useUI.getState().openOverlay({ kind: "quick" });
+    if (ov === "quickplay")
+      useUI.getState().openOverlay({ kind: "quick", challenge: { by: "Dev", score: 6, avg: 3, seed: "demo-seed" } });
+    if (ov === "portfolio") useUI.getState().openOverlay({ kind: "portfolio-setup" });
+    if (ov === "share") useUI.getState().openOverlay({ kind: "share", card: true });
+    const c = params.get("c");
+    if (c) {
+      const inv = decodeInvite(c);
+      if (inv) {
+        setInvite(inv);
+        setPendingInvite(inv);
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
+  }, [setPendingInvite]);
+
+  // if logged in and an invite is pending, jump straight to accept
+  useEffect(() => {
+    if (mounted && account && pendingInvite && overlay.kind === "none") {
+      openOverlay({ kind: "accept", invite: pendingInvite });
+    }
+  }, [mounted, account, pendingInvite, overlay.kind, openOverlay]);
+
+  if (!mounted) {
+    return (
+      <main className="app-backdrop grid h-dvh place-items-center">
+        <div className="animate-pulse text-4xl">🐺</div>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex h-dvh w-full max-w-[440px] flex-col overflow-hidden">
+      {!account ? (
+        <Onboarding invite={invite} />
+      ) : (
+        <div className="app-backdrop relative flex h-full flex-col overflow-hidden">
+          <div className="relative min-h-0 flex-1">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={screen}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0"
+              >
+                {screen === "home" && <Home />}
+                {screen === "play" && <Play />}
+                {screen === "board" && <Board />}
+                {screen === "profile" && <Profile />}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <BottomNav />
+          <Toaster />
+
+          <AnimatePresence>
+            {overlay.kind === "quick" && <QuickCall key="quick" challenge={overlay.challenge} />}
+            {overlay.kind === "portfolio-setup" && <PortfolioSetup key="pf-setup" />}
+            {overlay.kind === "portfolio-live" && <PortfolioLive key="pf-live" />}
+            {overlay.kind === "accept" && <AcceptInvite key="accept" invite={overlay.invite} />}
+            {overlay.kind === "share" && <ShareSheet key="share" />}
+          </AnimatePresence>
+        </div>
+      )}
+    </main>
   );
 }
