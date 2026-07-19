@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useStore } from "@/store/useStore";
+import { usePot } from "@/store/usePot";
 import { useUI, decodeInvite, type Invite } from "@/store/useUI";
 import { Toaster } from "@/components/Toaster";
 import { BottomNav } from "@/components/BottomNav";
@@ -14,6 +15,7 @@ import { Profile } from "@/components/screens/Profile";
 import { QuickCall } from "@/components/games/QuickCall";
 import { PortfolioSetup } from "@/components/games/PortfolioSetup";
 import { PortfolioLive } from "@/components/games/PortfolioLive";
+import { ThePot } from "@/components/games/ThePot";
 import { AcceptInvite } from "@/components/games/AcceptInvite";
 import { ShareSheet } from "@/components/screens/ShareSheet";
 
@@ -44,6 +46,25 @@ export default function Page() {
     if (ov === "quickplay")
       useUI.getState().openOverlay({ kind: "quick", challenge: { by: "Dev", score: 6, avg: 3, seed: "demo-seed" } });
     if (ov === "portfolio") useUI.getState().openOverlay({ kind: "portfolio-setup" });
+    if (ov === "pot") useUI.getState().openOverlay({ kind: "pot" });
+    // populated Pot for demo/screenshots
+    if (params.get("potdemo")) {
+      const ps = usePot.getState();
+      if (!ps.pot) {
+        ps.createPot("Dorm Degens", "Harvard", "Jordan Reyes");
+        ps.addMember();
+        ps.addMember();
+        ps.buyForPot("NVDA", 205, 40000);
+        ps.buyForPot("HOOD", 116, 24000);
+        ps.buyForPot("RDDT", 140, 18000);
+        usePot.setState((s) => ({
+          pot: s.pot
+            ? { ...s.pot, streak: 4, navHistory: [100000, 101200, 103400, 102800, 105600], peakNav: 105600 }
+            : s.pot,
+        }));
+      }
+      useUI.getState().openOverlay({ kind: "pot" });
+    }
     if (ov === "share") useUI.getState().openOverlay({ kind: "share", card: true });
     const c = params.get("c");
     if (c) {
@@ -102,6 +123,7 @@ export default function Page() {
             {overlay.kind === "quick" && <QuickCall key="quick" challenge={overlay.challenge} />}
             {overlay.kind === "portfolio-setup" && <PortfolioSetup key="pf-setup" />}
             {overlay.kind === "portfolio-live" && <PortfolioLive key="pf-live" />}
+            {overlay.kind === "pot" && <ThePot key="pot" />}
             {overlay.kind === "accept" && <AcceptInvite key="accept" invite={overlay.invite} />}
             {overlay.kind === "share" && <ShareSheet key="share" />}
           </AnimatePresence>

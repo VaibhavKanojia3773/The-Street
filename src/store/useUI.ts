@@ -8,6 +8,7 @@ export type Overlay =
   | { kind: "quick"; challenge?: QuickChallenge }
   | { kind: "portfolio-setup" }
   | { kind: "portfolio-live" }
+  | { kind: "pot" }
   | { kind: "accept"; invite: Invite }
   | { kind: "share"; card: true };
 

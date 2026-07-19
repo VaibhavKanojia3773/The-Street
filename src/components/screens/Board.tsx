@@ -3,17 +3,22 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useStore } from "@/store/useStore";
+import { usePot } from "@/store/usePot";
 import { useBoard } from "@/lib/useBoard";
-import { pct, moneyShort, initials } from "@/lib/format";
+import { potNav, potReturn } from "@/lib/potNav";
+import { pct, moneyShort, money, initials } from "@/lib/format";
 import { TIERS } from "@/lib/tiers";
 import { TierBadge } from "@/components/bits";
+import { hashSeed, mulberry32 } from "@/lib/rng";
+import { weekKey } from "@/lib/bots";
 
-type Tab = "skill" | "aum";
+type Tab = "skill" | "aum" | "pots";
 
 export function Board() {
   const account = useStore((s) => s.account)!;
   const referralBonus = useStore((s) => s.referralBonus);
   const personalBalance = useStore((s) => s.personalBalance);
+  const pot = usePot((s) => s.pot);
   const [tab, setTab] = useState<Tab>("skill");
   const { board, rank, total, tier } = useBoard();
 
@@ -28,21 +33,23 @@ export function Board() {
       </div>
 
       {/* tabs */}
-      <div className="mt-3 flex gap-2 rounded-full bg-surface2 p-1">
-        {(["skill", "aum"] as Tab[]).map((t) => (
+      <div className="mt-3 flex gap-1 rounded-full bg-surface2 p-1">
+        {(["skill", "aum", "pots"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`flex-1 rounded-full py-2 text-[13px] font-bold transition ${
+            className={`flex-1 rounded-full py-2 text-[12.5px] font-bold transition ${
               tab === t ? "bg-accent text-accentink" : "text-muted"
             }`}
           >
-            {t === "skill" ? "% Return" : "Biggest Fund"}
+            {t === "skill" ? "% Return" : t === "aum" ? "Biggest Fund" : "🍯 Pots"}
           </button>
         ))}
       </div>
 
-      {tab === "skill" ? (
+      {tab === "pots" ? (
+        <PotBoard school={account.school} yourPot={pot ? { name: pot.name, nav: potNav(pot), ret: potReturn(pot) } : null} />
+      ) : tab === "skill" ? (
         <>
           {/* Wolf crown */}
           {wolf && (
@@ -150,4 +157,47 @@ function hashName(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return h;
+}
+
+const POT_NAMES = [
+  "Dorm Degens", "Quant Club", "The Syndicate", "Late Night Longs", "Diamond Dorm",
+  "The Study Group", "Alpha House", "Green Candle Gang", "The Trust Fund", "Ramen Capital",
+];
+
+function PotBoard({ school, yourPot }: { school: string; yourPot: { name: string; nav: number; ret: number } | null }) {
+  // deterministic rival Pots for the school this week
+  const rnd = mulberry32(hashSeed(`pots:${school}:${weekKey()}`));
+  const rows = POT_NAMES.slice(0, 8).map((name) => {
+    const ret = (rnd() + rnd() - 0.9) * 12;
+    return { name, ret: +ret.toFixed(2), nav: 100_000 * (1 + ret / 100), isYou: false };
+  });
+  if (yourPot) rows.push({ name: yourPot.name, ret: +yourPot.ret.toFixed(2), nav: yourPot.nav, isYou: true });
+  rows.sort((a, b) => b.ret - a.ret);
+
+  return (
+    <div className="mt-4">
+      <p className="mb-3 text-[12px] text-muted">Every Pot at {school}, ranked by weekly return. Pool up to climb it.</p>
+      {rows.map((r, i) => (
+        <div
+          key={r.name + i}
+          className={`mb-1.5 flex items-center gap-3 rounded-xl border px-3 py-3 ${
+            r.isYou ? "border-accent/50 bg-accent/10" : "border-line bg-surface/40"
+          }`}
+        >
+          <div className="tabular w-6 text-center text-[13px] font-bold text-faint">{i + 1}</div>
+          <div className="grid h-9 w-9 place-items-center rounded-xl bg-surface2 text-[16px]">{i === 0 ? "👑" : "🍯"}</div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13.5px] font-bold">{r.name}{r.isYou ? " (yours)" : ""}</div>
+            <div className="tabular text-[11px] text-muted">{money(r.nav)}</div>
+          </div>
+          <div className={`tabular text-[14px] font-extrabold ${r.ret >= 0 ? "text-up" : "text-down"}`}>{pct(r.ret)}</div>
+        </div>
+      ))}
+      {!yourPot && (
+        <div className="mt-2 rounded-xl border border-dashed border-line2 p-4 text-center text-[13px] text-muted">
+          You&apos;re not in a Pot yet. Start one from the Play tab to join the board.
+        </div>
+      )}
+    </div>
+  );
 }
